@@ -1,0 +1,958 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Slide Maker — LightOn Plus Lab</title>
+<style>
+/* ===== Reset & Base ===== */
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+:root {
+  --bg: #0a0a0f;
+  --surface: #12121a;
+  --surface-2: #1a1a28;
+  --border: #2a2a3a;
+  --text: #e8e8f0;
+  --text-dim: #8888a0;
+  --accent: #6c5ce7;
+  --accent-light: #a29bfe;
+  --accent-glow: rgba(108, 92, 231, 0.3);
+  --gradient: linear-gradient(135deg, #6c5ce7, #00cec9);
+  --success: #00b894;
+  --warning: #fdcb6e;
+  --danger: #e17055;
+  --radius: 12px;
+  --radius-sm: 8px;
+  --shadow: 0 4px 24px rgba(0,0,0,0.4);
+  --font: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+html, body { height: 100%; font-family: var(--font); background: var(--bg); color: var(--text); }
+
+/* ===== App Layout ===== */
+#app { display: flex; height: 100vh; overflow: hidden; }
+
+/* ===== Sidebar (Editor) ===== */
+.sidebar {
+  width: 420px; min-width: 360px; max-width: 500px;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  display: flex; flex-direction: column;
+  z-index: 10;
+}
+
+.sidebar-header {
+  padding: 20px 24px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.logo {
+  display: flex; align-items: center; gap: 10px;
+  margin-bottom: 12px;
+}
+
+.logo-icon {
+  width: 36px; height: 36px;
+  background: var(--gradient);
+  border-radius: var(--radius-sm);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 18px;
+}
+
+.logo-text {
+  font-size: 18px; font-weight: 700;
+  background: var(--gradient);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.logo-sub { font-size: 11px; color: var(--text-dim); margin-top: 2px; }
+
+/* ===== API Key ===== */
+.api-section { padding: 12px 24px; border-bottom: 1px solid var(--border); }
+
+.api-row {
+  display: flex; gap: 8px; align-items: center;
+}
+
+.api-input {
+  flex: 1;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 8px 12px;
+  color: var(--text);
+  font-size: 13px;
+  outline: none;
+  transition: border 0.2s;
+}
+.api-input:focus { border-color: var(--accent); }
+.api-input::placeholder { color: var(--text-dim); }
+
+.api-status {
+  width: 10px; height: 10px;
+  border-radius: 50%;
+  background: var(--danger);
+  flex-shrink: 0;
+  transition: background 0.3s;
+}
+.api-status.connected { background: var(--success); }
+
+/* ===== Editor Area ===== */
+.editor-area {
+  flex: 1;
+  display: flex; flex-direction: column;
+  padding: 16px 24px;
+  overflow: hidden;
+}
+
+.editor-label {
+  font-size: 13px; font-weight: 600;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 8px;
+}
+
+.editor-textarea {
+  flex: 1;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 14px;
+  line-height: 1.7;
+  resize: none;
+  outline: none;
+  transition: border 0.2s;
+}
+.editor-textarea:focus { border-color: var(--accent); }
+.editor-textarea::placeholder { color: var(--text-dim); }
+
+/* ===== Options ===== */
+.options-row {
+  display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap;
+}
+
+.option-group { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 120px; }
+.option-label { font-size: 11px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.3px; }
+
+.option-select {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+  color: var(--text);
+  font-size: 13px;
+  outline: none;
+  cursor: pointer;
+}
+.option-select:focus { border-color: var(--accent); }
+
+/* ===== Generate Button ===== */
+.generate-section { padding: 16px 24px; border-top: 1px solid var(--border); }
+
+.btn-generate {
+  width: 100%;
+  background: var(--gradient);
+  border: none;
+  border-radius: var(--radius);
+  padding: 14px;
+  color: white;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.15s, box-shadow 0.15s;
+  letter-spacing: 0.3px;
+  position: relative;
+  overflow: hidden;
+}
+.btn-generate:hover { transform: translateY(-1px); box-shadow: 0 6px 24px var(--accent-glow); }
+.btn-generate:active { transform: translateY(0); }
+.btn-generate:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+
+.btn-generate .spinner {
+  display: none;
+  width: 18px; height: 18px;
+  border: 2px solid rgba(255,255,255,0.3);
+  border-top-color: white;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+  margin-right: 8px;
+}
+.btn-generate.loading .spinner { display: inline-block; }
+.btn-generate.loading .btn-text { opacity: 0.8; }
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ===== Main Content (Preview) ===== */
+.main-content {
+  flex: 1;
+  display: flex; flex-direction: column;
+  background: var(--bg);
+  overflow: hidden;
+}
+
+.preview-toolbar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 12px 24px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.toolbar-left { display: flex; align-items: center; gap: 12px; }
+
+.slide-nav {
+  display: flex; align-items: center; gap: 8px;
+}
+
+.slide-nav button {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 6px 10px;
+  color: var(--text);
+  cursor: pointer;
+  font-size: 13px;
+  transition: background 0.15s;
+}
+.slide-nav button:hover { background: var(--border); }
+.slide-nav button:disabled { opacity: 0.3; cursor: not-allowed; }
+
+.slide-counter { font-size: 13px; color: var(--text-dim); min-width: 60px; text-align: center; }
+
+.toolbar-right { display: flex; gap: 8px; }
+
+.toolbar-btn {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 8px 14px;
+  color: var(--text);
+  cursor: pointer;
+  font-size: 13px;
+  transition: all 0.15s;
+  display: flex; align-items: center; gap: 6px;
+}
+.toolbar-btn:hover { background: var(--border); }
+.toolbar-btn.active { border-color: var(--accent); color: var(--accent-light); }
+
+/* ===== Slide Preview ===== */
+.preview-container {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px;
+  overflow: auto;
+}
+
+.slide-frame {
+  width: 960px;
+  height: 540px;
+  background: white;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow), 0 0 0 1px rgba(255,255,255,0.05);
+  overflow: hidden;
+  position: relative;
+  transition: transform 0.3s;
+  flex-shrink: 0;
+}
+
+/* ===== Slide Themes ===== */
+.slide-inner { width: 100%; height: 100%; position: relative; overflow: hidden; }
+
+/* Empty State */
+.empty-state {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  height: 100%;
+  color: var(--text-dim);
+}
+.empty-icon { font-size: 64px; margin-bottom: 16px; opacity: 0.3; }
+.empty-title { font-size: 20px; font-weight: 600; margin-bottom: 8px; color: var(--text); opacity: 0.4; }
+.empty-desc { font-size: 14px; opacity: 0.5; }
+
+/* ===== Slide Thumbnails ===== */
+.thumbnails-strip {
+  display: flex;
+  gap: 8px;
+  padding: 12px 24px;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  overflow-x: auto;
+  min-height: 80px;
+}
+
+.thumbnail {
+  width: 100px; height: 56px;
+  background: white;
+  border-radius: 6px;
+  border: 2px solid transparent;
+  cursor: pointer;
+  flex-shrink: 0;
+  overflow: hidden;
+  transition: border-color 0.2s, transform 0.15s;
+  position: relative;
+}
+.thumbnail:hover { transform: translateY(-2px); }
+.thumbnail.active { border-color: var(--accent); }
+.thumbnail-num {
+  position: absolute;
+  bottom: 2px; left: 4px;
+  font-size: 9px;
+  color: white;
+  background: rgba(0,0,0,0.5);
+  padding: 1px 4px;
+  border-radius: 3px;
+}
+
+/* ===== Presentation Mode ===== */
+.presentation-overlay {
+  position: fixed; inset: 0;
+  background: black;
+  z-index: 1000;
+  display: none;
+  align-items: center; justify-content: center;
+  cursor: none;
+}
+.presentation-overlay.active { display: flex; }
+.presentation-overlay .slide-frame {
+  width: 100vw; height: 100vh;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.pres-controls {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+  opacity: 0;
+  transition: opacity 0.3s;
+  z-index: 1001;
+}
+.presentation-overlay:hover .pres-controls { opacity: 1; cursor: default; }
+.pres-controls button {
+  background: rgba(255,255,255,0.15);
+  border: none; border-radius: 8px;
+  padding: 8px 16px;
+  color: white;
+  cursor: pointer;
+  font-size: 14px;
+  backdrop-filter: blur(10px);
+}
+.pres-controls button:hover { background: rgba(255,255,255,0.25); }
+
+/* ===== Toast ===== */
+.toast {
+  position: fixed;
+  bottom: 24px; right: 24px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px 20px;
+  color: var(--text);
+  font-size: 14px;
+  box-shadow: var(--shadow);
+  transform: translateY(100px);
+  opacity: 0;
+  transition: all 0.3s;
+  z-index: 2000;
+}
+.toast.show { transform: translateY(0); opacity: 1; }
+
+/* ===== Responsive ===== */
+@media (max-width: 900px) {
+  #app { flex-direction: column; }
+  .sidebar { width: 100%; max-width: 100%; min-width: 0; max-height: 50vh; }
+  .slide-frame { width: 100%; height: auto; aspect-ratio: 16/9; }
+}
+</style>
+</head>
+<body>
+
+<div id="app">
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <div class="logo">
+        <div class="logo-icon">🎨</div>
+        <div>
+          <div class="logo-text">AI Slide Maker</div>
+          <div class="logo-sub">LightOn Plus Lab</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="api-section">
+      <div class="api-row">
+        <input type="password" class="api-input" id="apiKey" placeholder="OpenAI API Key (sk-...)" />
+        <div class="api-status" id="apiStatus" title="Not connected"></div>
+      </div>
+    </div>
+
+    <div class="editor-area">
+      <div class="editor-label">📝 Content / Topic</div>
+      <textarea class="editor-textarea" id="contentInput" placeholder="Enter your presentation topic or paste content...
+
+Examples:
+• 2026년 AI 기술 트렌드 발표
+• Quarterly sales report for Q1 2026
+• Introduction to Machine Learning for beginners
+• 신제품 런칭 프레젠테이션
+
+You can also paste raw notes, bullet points, or even a document — AI will structure it into slides."></textarea>
+
+      <div class="options-row">
+        <div class="option-group">
+          <div class="option-label">Theme</div>
+          <select class="option-select" id="themeSelect">
+            <option value="modern-dark">Modern Dark</option>
+            <option value="corporate-blue">Corporate Blue</option>
+            <option value="gradient-pop">Gradient Pop</option>
+            <option value="minimal-light">Minimal Light</option>
+            <option value="neon-glow">Neon Glow</option>
+          </select>
+        </div>
+        <div class="option-group">
+          <div class="option-label">Slides</div>
+          <select class="option-select" id="slideCount">
+            <option value="5">5 slides</option>
+            <option value="8" selected>8 slides</option>
+            <option value="10">10 slides</option>
+            <option value="15">15 slides</option>
+          </select>
+        </div>
+        <div class="option-group">
+          <div class="option-label">Language</div>
+          <select class="option-select" id="langSelect">
+            <option value="auto">Auto-detect</option>
+            <option value="ko">한국어</option>
+            <option value="en">English</option>
+            <option value="ja">日本語</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div class="generate-section">
+      <button class="btn-generate" id="generateBtn" onclick="generateSlides()">
+        <span class="spinner"></span>
+        <span class="btn-text">✨ Generate Presentation</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <div class="main-content">
+    <div class="preview-toolbar">
+      <div class="toolbar-left">
+        <div class="slide-nav">
+          <button onclick="prevSlide()" id="prevBtn" disabled>◀</button>
+          <span class="slide-counter" id="slideCounter">—</span>
+          <button onclick="nextSlide()" id="nextBtn" disabled>▶</button>
+        </div>
+      </div>
+      <div class="toolbar-right">
+        <button class="toolbar-btn" onclick="togglePresentation()" id="presBtn" title="Presentation Mode">
+          🖥 Present
+        </button>
+        <button class="toolbar-btn" onclick="exportHTML()" title="Export as HTML">
+          📥 Export
+        </button>
+        <button class="toolbar-btn" onclick="exportPDF()" title="Print / Save as PDF">
+          🖨 PDF
+        </button>
+      </div>
+    </div>
+
+    <div class="preview-container">
+      <div class="slide-frame" id="slideFrame">
+        <div class="slide-inner" id="slideInner">
+          <div class="empty-state">
+            <div class="empty-icon">🎨</div>
+            <div class="empty-title">AI Slide Maker</div>
+            <div class="empty-desc">Enter your content and click Generate</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="thumbnails-strip" id="thumbnailStrip"></div>
+  </div>
+</div>
+
+<!-- Presentation Overlay -->
+<div class="presentation-overlay" id="presOverlay">
+  <div class="slide-frame" id="presFrame"></div>
+  <div class="pres-controls">
+    <button onclick="prevSlide()">◀ Prev</button>
+    <button onclick="togglePresentation()">✕ Exit</button>
+    <button onclick="nextSlide()">Next ▶</button>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ===== State =====
+let slides = [];
+let currentSlide = 0;
+let isPresenting = false;
+
+// ===== Theme Definitions =====
+const THEMES = {
+  'modern-dark': {
+    bg: '#1a1a2e',
+    bgGradient: 'linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%)',
+    titleColor: '#e8e8ff',
+    textColor: '#b8b8d0',
+    accentColor: '#e94560',
+    accentBg: 'rgba(233, 69, 96, 0.15)',
+    fontTitle: "'Segoe UI', sans-serif",
+    fontBody: "'Segoe UI', sans-serif",
+  },
+  'corporate-blue': {
+    bg: '#ffffff',
+    bgGradient: 'linear-gradient(135deg, #f8f9ff 0%, #e8ecf8 100%)',
+    titleColor: '#1a237e',
+    textColor: '#37474f',
+    accentColor: '#1565c0',
+    accentBg: 'rgba(21, 101, 192, 0.08)',
+    fontTitle: "'Segoe UI', sans-serif",
+    fontBody: "'Segoe UI', sans-serif",
+  },
+  'gradient-pop': {
+    bg: '#667eea',
+    bgGradient: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+    titleColor: '#ffffff',
+    textColor: 'rgba(255,255,255,0.9)',
+    accentColor: '#ffd93d',
+    accentBg: 'rgba(255, 217, 61, 0.2)',
+    fontTitle: "'Segoe UI', sans-serif",
+    fontBody: "'Segoe UI', sans-serif",
+  },
+  'minimal-light': {
+    bg: '#fafafa',
+    bgGradient: '#fafafa',
+    titleColor: '#222222',
+    textColor: '#555555',
+    accentColor: '#ff6b6b',
+    accentBg: 'rgba(255, 107, 107, 0.08)',
+    fontTitle: "'Segoe UI', sans-serif",
+    fontBody: "'Segoe UI', sans-serif",
+  },
+  'neon-glow': {
+    bg: '#0a0a0a',
+    bgGradient: 'linear-gradient(135deg, #0a0a0a 0%, #1a0a2e 50%, #0a1a2e 100%)',
+    titleColor: '#00ff88',
+    textColor: '#c0c0e0',
+    accentColor: '#ff00ff',
+    accentBg: 'rgba(255, 0, 255, 0.1)',
+    fontTitle: "'Segoe UI', sans-serif",
+    fontBody: "'Segoe UI', sans-serif",
+  },
+};
+
+// ===== API Key =====
+const apiKeyInput = document.getElementById('apiKey');
+const apiStatus = document.getElementById('apiStatus');
+
+apiKeyInput.value = localStorage.getItem('openai_api_key') || '';
+updateApiStatus();
+
+apiKeyInput.addEventListener('input', () => {
+  localStorage.setItem('openai_api_key', apiKeyInput.value);
+  updateApiStatus();
+});
+
+function updateApiStatus() {
+  const hasKey = apiKeyInput.value.startsWith('sk-');
+  apiStatus.className = 'api-status' + (hasKey ? ' connected' : '');
+  apiStatus.title = hasKey ? 'API Key set' : 'Enter API Key';
+}
+
+// ===== OpenAI Call =====
+async function callOpenAI(prompt, systemPrompt) {
+  const key = apiKeyInput.value.trim();
+  if (!key) throw new Error('Please enter your OpenAI API key');
+
+  const res = await fetch('https://api.openai.com/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${key}`,
+    },
+    body: JSON.stringify({
+      model: 'gpt-4o-mini',
+      messages: [
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: prompt },
+      ],
+      temperature: 0.7,
+      max_tokens: 4000,
+    }),
+  });
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error?.message || `API Error: ${res.status}`);
+  }
+
+  const data = await res.json();
+  return data.choices[0].message.content;
+}
+
+// ===== Generate Slides =====
+async function generateSlides() {
+  const content = document.getElementById('contentInput').value.trim();
+  if (!content) { showToast('⚠️ Please enter content or a topic'); return; }
+
+  const btn = document.getElementById('generateBtn');
+  btn.classList.add('loading');
+  btn.disabled = true;
+
+  const numSlides = document.getElementById('slideCount').value;
+  const lang = document.getElementById('langSelect').value;
+  const theme = document.getElementById('themeSelect').value;
+
+  const langInstruction = lang === 'auto'
+    ? 'Detect the language of the input and respond in the same language.'
+    : lang === 'ko' ? 'Respond entirely in Korean.'
+    : lang === 'en' ? 'Respond entirely in English.'
+    : 'Respond entirely in Japanese.';
+
+  const systemPrompt = `You are a presentation design expert. Create a ${numSlides}-slide presentation.
+${langInstruction}
+
+Return ONLY a valid JSON array. Each element is an object with these fields:
+- "type": one of "title", "content", "bullets", "two-column", "quote", "closing"
+- "title": slide title text
+- "subtitle": (optional) subtitle text
+- "bullets": (for bullets type) array of strings
+- "body": (for content/quote type) main text content
+- "leftTitle", "leftBullets", "rightTitle", "rightBullets": (for two-column type)
+- "author": (for quote type) attribution
+- "icon": a relevant emoji for the slide
+
+Rules:
+1. First slide MUST be type "title"
+2. Last slide MUST be type "closing"
+3. Mix different slide types for visual variety
+4. Keep bullet points concise (max 8 words each)
+5. Include relevant emojis in titles
+6. Make content professional and insightful
+7. Return ONLY the JSON array, no markdown, no explanation`;
+
+  try {
+    const raw = await callOpenAI(content, systemPrompt);
+    // Extract JSON from response
+    const jsonStr = raw.replace(/```json?\s*/g, '').replace(/```\s*/g, '').trim();
+    slides = JSON.parse(jsonStr);
+
+    if (!Array.isArray(slides) || slides.length === 0) {
+      throw new Error('Invalid response format');
+    }
+
+    currentSlide = 0;
+    renderSlide(0);
+    renderThumbnails();
+    updateNav();
+    showToast(`✅ ${slides.length} slides generated!`);
+  } catch (err) {
+    showToast(`❌ ${err.message}`);
+    console.error(err);
+  } finally {
+    btn.classList.remove('loading');
+    btn.disabled = false;
+  }
+}
+
+// ===== Render Slide =====
+function renderSlide(index) {
+  const slide = slides[index];
+  if (!slide) return;
+
+  const theme = THEMES[document.getElementById('themeSelect').value];
+  const inner = document.getElementById('slideInner');
+  inner.innerHTML = buildSlideHTML(slide, theme, index);
+
+  // Also render in presentation mode if active
+  if (isPresenting) {
+    document.getElementById('presFrame').innerHTML = `<div class="slide-inner">${buildSlideHTML(slide, theme, index)}</div>`;
+  }
+}
+
+function buildSlideHTML(slide, theme, index) {
+  const bg = theme.bgGradient;
+  const titleStyle = `color: ${theme.titleColor}; font-family: ${theme.fontTitle};`;
+  const textStyle = `color: ${theme.textColor}; font-family: ${theme.fontBody};`;
+  const accentStyle = `color: ${theme.accentColor};`;
+  const slideNum = `<div style="position:absolute;bottom:12px;right:20px;font-size:11px;color:${theme.textColor};opacity:0.4;">${index + 1} / ${slides.length}</div>`;
+  const brandMark = `<div style="position:absolute;bottom:12px;left:20px;font-size:10px;color:${theme.textColor};opacity:0.3;">LightOn Plus Lab</div>`;
+
+  const base = `style="width:100%;height:100%;background:${bg};padding:48px 56px;display:flex;position:relative;"`;
+
+  switch (slide.type) {
+    case 'title':
+      return `<div ${base} style="background:${bg};padding:48px 56px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;">
+        <div style="font-size:56px;margin-bottom:20px;">${slide.icon || '🎯'}</div>
+        <h1 style="${titleStyle}font-size:38px;font-weight:800;line-height:1.3;margin-bottom:16px;max-width:800px;">${escapeHTML(slide.title)}</h1>
+        ${slide.subtitle ? `<p style="${textStyle}font-size:18px;opacity:0.8;max-width:600px;">${escapeHTML(slide.subtitle)}</p>` : ''}
+        <div style="width:60px;height:3px;background:${theme.accentColor};border-radius:2px;margin-top:24px;"></div>
+        ${brandMark}
+      </div>`;
+
+    case 'bullets':
+      return `<div ${base} style="background:${bg};padding:48px 56px;display:flex;flex-direction:column;">
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:28px;">
+          <span style="font-size:32px;">${slide.icon || '📌'}</span>
+          <h2 style="${titleStyle}font-size:28px;font-weight:700;">${escapeHTML(slide.title)}</h2>
+        </div>
+        <div style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:14px;">
+          ${(slide.bullets || []).map(b => `
+            <div style="display:flex;align-items:flex-start;gap:12px;">
+              <div style="width:8px;height:8px;border-radius:50%;background:${theme.accentColor};margin-top:6px;flex-shrink:0;"></div>
+              <span style="${textStyle}font-size:18px;line-height:1.5;">${escapeHTML(b)}</span>
+            </div>
+          `).join('')}
+        </div>
+        ${slideNum}${brandMark}
+      </div>`;
+
+    case 'content':
+      return `<div ${base} style="background:${bg};padding:48px 56px;display:flex;flex-direction:column;">
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:28px;">
+          <span style="font-size:32px;">${slide.icon || '📄'}</span>
+          <h2 style="${titleStyle}font-size:28px;font-weight:700;">${escapeHTML(slide.title)}</h2>
+        </div>
+        <div style="flex:1;display:flex;align-items:center;">
+          <p style="${textStyle}font-size:18px;line-height:1.8;max-width:700px;">${escapeHTML(slide.body || '')}</p>
+        </div>
+        ${slideNum}${brandMark}
+      </div>`;
+
+    case 'two-column':
+      return `<div ${base} style="background:${bg};padding:48px 56px;display:flex;flex-direction:column;">
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:28px;">
+          <span style="font-size:32px;">${slide.icon || '⚖️'}</span>
+          <h2 style="${titleStyle}font-size:28px;font-weight:700;">${escapeHTML(slide.title)}</h2>
+        </div>
+        <div style="flex:1;display:grid;grid-template-columns:1fr 1fr;gap:32px;align-items:start;">
+          <div style="background:${theme.accentBg};border-radius:12px;padding:24px;">
+            <h3 style="${accentStyle}font-size:18px;font-weight:700;margin-bottom:16px;">${escapeHTML(slide.leftTitle || '')}</h3>
+            ${(slide.leftBullets || []).map(b => `
+              <div style="display:flex;align-items:flex-start;gap:8px;margin-bottom:10px;">
+                <span style="${accentStyle}font-size:14px;">▸</span>
+                <span style="${textStyle}font-size:15px;line-height:1.4;">${escapeHTML(b)}</span>
+              </div>
+            `).join('')}
+          </div>
+          <div style="background:${theme.accentBg};border-radius:12px;padding:24px;">
+            <h3 style="${accentStyle}font-size:18px;font-weight:700;margin-bottom:16px;">${escapeHTML(slide.rightTitle || '')}</h3>
+            ${(slide.rightBullets || []).map(b => `
+              <div style="display:flex;align-items:flex-start;gap:8px;margin-bottom:10px;">
+                <span style="${accentStyle}font-size:14px;">▸</span>
+                <span style="${textStyle}font-size:15px;line-height:1.4;">${escapeHTML(b)}</span>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+        ${slideNum}${brandMark}
+      </div>`;
+
+    case 'quote':
+      return `<div ${base} style="background:${bg};padding:48px 56px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;">
+        <div style="font-size:60px;${accentStyle}opacity:0.3;margin-bottom:20px;">❝</div>
+        <blockquote style="${titleStyle}font-size:26px;font-weight:500;line-height:1.6;max-width:700px;font-style:italic;">${escapeHTML(slide.body || slide.title)}</blockquote>
+        ${slide.author ? `<p style="${textStyle}font-size:15px;margin-top:20px;opacity:0.7;">— ${escapeHTML(slide.author)}</p>` : ''}
+        ${slideNum}${brandMark}
+      </div>`;
+
+    case 'closing':
+      return `<div ${base} style="background:${bg};padding:48px 56px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;">
+        <div style="font-size:56px;margin-bottom:24px;">${slide.icon || '🙏'}</div>
+        <h1 style="${titleStyle}font-size:36px;font-weight:800;margin-bottom:12px;">${escapeHTML(slide.title)}</h1>
+        ${slide.subtitle ? `<p style="${textStyle}font-size:18px;opacity:0.8;">${escapeHTML(slide.subtitle)}</p>` : ''}
+        <div style="width:60px;height:3px;background:${theme.accentColor};border-radius:2px;margin-top:28px;"></div>
+        ${brandMark}
+      </div>`;
+
+    default:
+      return `<div ${base} style="background:${bg};padding:48px 56px;display:flex;flex-direction:column;">
+        <h2 style="${titleStyle}font-size:28px;font-weight:700;margin-bottom:20px;">${escapeHTML(slide.title || '')}</h2>
+        <p style="${textStyle}font-size:18px;line-height:1.7;">${escapeHTML(slide.body || '')}</p>
+        ${slideNum}${brandMark}
+      </div>`;
+  }
+}
+
+function escapeHTML(str) {
+  if (!str) return '';
+  return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+// ===== Thumbnails =====
+function renderThumbnails() {
+  const strip = document.getElementById('thumbnailStrip');
+  const theme = THEMES[document.getElementById('themeSelect').value];
+
+  strip.innerHTML = slides.map((slide, i) => {
+    const active = i === currentSlide ? 'active' : '';
+    return `<div class="thumbnail ${active}" onclick="goToSlide(${i})" title="Slide ${i + 1}">
+      <div style="transform:scale(0.104);transform-origin:top left;width:960px;height:540px;pointer-events:none;overflow:hidden;">
+        ${buildSlideHTML(slide, theme, i)}
+      </div>
+      <span class="thumbnail-num">${i + 1}</span>
+    </div>`;
+  }).join('');
+}
+
+// ===== Navigation =====
+function goToSlide(index) {
+  if (index < 0 || index >= slides.length) return;
+  currentSlide = index;
+  renderSlide(index);
+  updateNav();
+  renderThumbnails();
+}
+
+function prevSlide() { goToSlide(currentSlide - 1); }
+function nextSlide() { goToSlide(currentSlide + 1); }
+
+function updateNav() {
+  document.getElementById('prevBtn').disabled = currentSlide === 0;
+  document.getElementById('nextBtn').disabled = currentSlide >= slides.length - 1;
+  document.getElementById('slideCounter').textContent = slides.length > 0
+    ? `${currentSlide + 1} / ${slides.length}`
+    : '—';
+}
+
+// ===== Presentation Mode =====
+function togglePresentation() {
+  const overlay = document.getElementById('presOverlay');
+  isPresenting = !isPresenting;
+
+  if (isPresenting) {
+    overlay.classList.add('active');
+    renderSlide(currentSlide);
+    document.addEventListener('keydown', presKeyHandler);
+  } else {
+    overlay.classList.remove('active');
+    document.removeEventListener('keydown', presKeyHandler);
+  }
+}
+
+function presKeyHandler(e) {
+  if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); nextSlide(); }
+  else if (e.key === 'ArrowLeft') { e.preventDefault(); prevSlide(); }
+  else if (e.key === 'Escape') { togglePresentation(); }
+}
+
+// Keyboard nav in normal mode too
+document.addEventListener('keydown', (e) => {
+  if (isPresenting) return;
+  if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
+  if (e.key === 'ArrowRight') nextSlide();
+  else if (e.key === 'ArrowLeft') prevSlide();
+});
+
+// ===== Export =====
+function exportHTML() {
+  if (slides.length === 0) { showToast('⚠️ Generate slides first'); return; }
+
+  const theme = THEMES[document.getElementById('themeSelect').value];
+  let html = `<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><title>Presentation</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#000;overflow:hidden;font-family:'Segoe UI',sans-serif}
+.slide{width:100vw;height:100vh;display:none;overflow:hidden}
+.slide.active{display:flex}
+.controls{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);display:flex;gap:8px;opacity:0;transition:opacity .3s;z-index:10}
+body:hover .controls{opacity:1}
+.controls button{background:rgba(255,255,255,.15);border:none;border-radius:8px;padding:8px 16px;color:#fff;cursor:pointer;font-size:14px;backdrop-filter:blur(10px)}
+.controls button:hover{background:rgba(255,255,255,.25)}
+</style></head><body>`;
+
+  slides.forEach((slide, i) => {
+    html += `<div class="slide${i === 0 ? ' active' : ''}" id="s${i}">
+      ${buildSlideHTML(slide, theme, i)}
+    </div>`;
+  });
+
+  html += `<div class="controls">
+    <button onclick="nav(-1)">◀</button>
+    <button onclick="nav(1)">▶</button>
+  </div>
+  <script>
+  let c=0,t=${slides.length};
+  function nav(d){document.getElementById('s'+c).classList.remove('active');c=Math.max(0,Math.min(t-1,c+d));document.getElementById('s'+c).classList.add('active')}
+  document.addEventListener('keydown',e=>{if(e.key==='ArrowRight'||e.key===' ')nav(1);else if(e.key==='ArrowLeft')nav(-1)});
+  <\/script></body></html>`;
+
+  const blob = new Blob([html], { type: 'text/html' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'presentation.html';
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('📥 HTML exported!');
+}
+
+function exportPDF() {
+  if (slides.length === 0) { showToast('⚠️ Generate slides first'); return; }
+
+  // Open presentation in new window for printing
+  const theme = THEMES[document.getElementById('themeSelect').value];
+  let html = `<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><title>Print Presentation</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+@page{size:landscape;margin:0}
+body{font-family:'Segoe UI',sans-serif}
+.page{width:100vw;height:100vh;overflow:hidden;page-break-after:always;position:relative}
+.page:last-child{page-break-after:auto}
+@media print{.no-print{display:none!important}}
+.print-btn{position:fixed;top:20px;right:20px;background:#6c5ce7;color:#fff;border:none;border-radius:8px;padding:12px 24px;font-size:16px;cursor:pointer;z-index:100}
+</style></head><body>
+<button class="print-btn no-print" onclick="window.print()">🖨 Print / Save as PDF</button>`;
+
+  slides.forEach((slide, i) => {
+    html += `<div class="page">${buildSlideHTML(slide, theme, i)}</div>`;
+  });
+
+  html += '</body></html>';
+
+  const w = window.open('', '_blank');
+  w.document.write(html);
+  w.document.close();
+  showToast('🖨 PDF window opened — use Print to save');
+}
+
+// ===== Toast =====
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+// ===== Theme change re-render =====
+document.getElementById('themeSelect').addEventListener('change', () => {
+  if (slides.length > 0) {
+    renderSlide(currentSlide);
+    renderThumbnails();
+  }
+});
+</script>
+
+</body>
+</html>

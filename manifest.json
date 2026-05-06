@@ -1,0 +1,10 @@
+{
+  "name": "AI Slide Maker",
+  "short_name": "AI Slide Maker",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#0a0a0f",
+  "theme_color": "#6c5ce7",
+  "description": "AI 기반 프레젠테이션 슬라이드 자동 생성",
+  "icons": []
+}
